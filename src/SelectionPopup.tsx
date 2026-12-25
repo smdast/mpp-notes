@@ -1,7 +1,6 @@
 import {AppDialog} from "./AppDialog";
 import {CustomColor} from "./CustomColor";
-import {Glass, Input} from "./PadUI";
-import {ActionButton} from "./ActionButton";
+import {NumberInput} from "@astryxdesign/core/NumberInput";
 import {useDismiss} from "./useDismiss";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -54,7 +53,7 @@ export function SelectionPopup({canvas, bounds, zoom, onCopy, onCut, onDuplicate
     window.addEventListener("resize", update);
     return () => { window.removeEventListener("scroll", update, true); window.removeEventListener("resize", update); };
   }, [canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, zoom, editing]);
-  return createPortal(<Glass ref={popup} role={editing?undefined:"toolbar"} aria-label={editing?undefined:"選択したストロークの操作"}
+  return createPortal(<div ref={popup} role={editing?undefined:"toolbar"} aria-label={editing?undefined:"選択したストロークの操作"}
     className={`selection-popup${editing?" selection-style-popup":""}`}
     style={{left:position.left,top:position.top,maxHeight:editing?position.maxHeight:undefined,visibility:position.visible?"visible":"hidden"}}
     onPointerDown={e=>e.stopPropagation()}
@@ -72,7 +71,7 @@ export function SelectionPopup({canvas, bounds, zoom, onCopy, onCut, onDuplicate
         <Icon size={18}/><span>{label}</span>
       </button>)}
     </>}
-  </Glass>, document.body);
+  </div>, document.body);
 }
 
 const styleColorKey="mpp-notes:selection-style-color";
@@ -100,10 +99,11 @@ function SelectionStyleEditor({strokes,onApply,onCancel}:{
   const [color,setColor]=useState<string>();
   const [width,setWidth]=useState<string>();
   const [line,setLine]=useState<LineStyle>();
+  const [widthError,setWidthError]=useState(false);
 
   const amount=width?Number(width):undefined;
   const validWidth=amount===undefined||(Number.isInteger(amount)&&amount>=1&&amount<=100);
-  const canApply=strokes.length>0&&validWidth&&(
+  const canApply=strokes.length>0&&validWidth&&!widthError&&(
     (color!==undefined&&color!==commonColor)||(amount!==undefined&&amount!==commonWidth)||(line!==undefined&&line!==commonLine)
   );
   return <form onSubmit={e=>{
@@ -119,16 +119,12 @@ function SelectionStyleEditor({strokes,onApply,onCancel}:{
       {commonColor!==initialColor&&color===undefined&&<button type="button" onClick={()=>setColor(initialColor)}>この色を使う</button>}
       <CustomColor value={color??initialColor} onChange={setColor}/>
     </div>
-    <label className="glass-field">
-      <span>太さ</span>
-      <Input aria-label="太さ" inputMode="numeric" placeholder={commonWidth===undefined?"混在":undefined}
-        aria-invalid={!validWidth} value={width??(commonWidth===undefined?"":String(commonWidth))} onValueChange={setWidth}/>
-    </label>
+    <NumberInput label="太さ" onEntryErrorChange={error=>setWidthError(error!==null)} placeholder={commonWidth===undefined?"混在":undefined} min={1} max={100} step={1} isIntegerOnly isWheelEnabled={false} hasClear value={width===undefined?commonWidth:width?Number(width):null} onChange={n=>setWidth(n===null?"":String(n))}/>
 
     <LineStylePicker value={line??commonLine} onChange={setLine}/>
     <div className="selection-style-actions">
-      <ActionButton onClick={onCancel}>キャンセル</ActionButton>
-      <ActionButton type="submit" className="primary" disabled={!canApply}>適用</ActionButton>
+      <button type="button" onClick={onCancel}>キャンセル</button>
+      <button type="submit" className="primary" disabled={!canApply}>適用</button>
     </div>
   </form>;
 }

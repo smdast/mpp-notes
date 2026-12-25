@@ -1,7 +1,7 @@
 {
   "name": "mpp-notes",
   "private": true,
-  "version": "1.32.0",
+  "version": "1.31.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -14,7 +14,6 @@
   "dependencies": {
     "@astryxdesign/core": "^0.7.17",
     "@astryxdesign/theme-neutral": "^0.7.17",
-    "@moerat/liquid-glass": "^0.1.0",
     "@stylexjs/stylex": "^0.19.2",
     "fflate": "^0.8.2",
     "lucide-react": "^0.468.0",

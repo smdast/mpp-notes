@@ -1,5 +1,7 @@
-import {LabeledButton as Button, TextInput, Slider} from "./GlassControls";
 import {useState} from "react";
+import {Button} from "@astryxdesign/core/Button";
+import {TextInput} from "@astryxdesign/core/TextInput";
+import {Slider} from "@astryxdesign/core/Slider";
 import {VStack} from "@astryxdesign/core/VStack";
 import {HStack} from "@astryxdesign/core/HStack";
 import {AppDialog} from "./AppDialog";
@@ -10,7 +12,7 @@ export function ColorDialog({value,onChange,onClose}:{value:string;onChange:(col
  return <AppDialog title="カスタム色" onClose={onClose} width={380}>
   <svg width="100%" height="56" role="img" aria-label="選択する色のプレビュー"><rect width="100%" height="56" rx="8" fill={valid?draft:value} stroke="var(--color-border-emphasized)"/></svg>
   <TextInput label="カラーコード" value={draft} onChange={setDraft} placeholder="#247967" status={!valid?{type:"error",message:"#と6桁の16進数で入力してください"}:undefined} hasAutoFocus/>
-  <VStack gap={3}>{["赤 (R)","緑 (G)","青 (B)"].map((label,i)=><Slider key={label} label={label} min={0} max={255} step={1} value={channels[i]} onChange={(n:number)=>channel(i,n)}/>)}</VStack>
+  <VStack gap={3}>{["赤 (R)","緑 (G)","青 (B)"].map((label,i)=><Slider key={label} containerClassName="notes-slider" label={label} min={0} max={255} step={1} value={channels[i]} onChange={(n:number)=>channel(i,n)} valueDisplay="text"/>)}</VStack>
   <HStack gap={2} hAlign="end"><Button label="キャンセル" onClick={onClose}/><Button label="適用" variant="primary" isDisabled={!valid} onClick={()=>{onChange(draft.toLowerCase());onClose();}}/></HStack>
  </AppDialog>;
 }

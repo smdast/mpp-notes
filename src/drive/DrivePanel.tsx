@@ -1,4 +1,3 @@
-import {Button} from "../PadUI";
 import {FloatingBanner} from "../FloatingBanner";
 import { Cloud, X, RefreshCw } from "lucide-react";
 import type { useDriveSync } from "./useDriveSync";
@@ -31,34 +30,35 @@ export function DrivePanel({
         )}
         <div className="drive-actions">
           {!drive.connected ? (
-            <Button
-              variant="filled"
+            <button
+              className="primary"
               disabled={!drive.clientId || !drive.authReady || drive.working}
               onClick={drive.connect}
             >
               Googleに接続して同期
-            </Button>
+            </button>
           ) : (
             <>
-              <Button
-                variant="filled"
+              <button
+                className="primary"
                 disabled={drive.working}
                 onClick={drive.sync}
-               icon={<RefreshCw/>}>
+              >
+                <RefreshCw size={15} />
                 今すぐ同期
-              </Button>
+              </button>
               {(drive.status.includes("再接続") ||
                 drive.message.includes("再接続")) && (
-                <Button
+                <button
                   disabled={drive.working || !drive.authReady}
                   onClick={drive.connect}
                 >
                   Googleに再接続
-                </Button>
+                </button>
               )}
-              <Button disabled={drive.working} onClick={drive.disconnect}>
+              <button disabled={drive.working} onClick={drive.disconnect}>
                 接続を解除
-              </Button>
+              </button>
             </>
           )}
         </div>
