@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Moon, Sun, Monitor } from "lucide-react";
 import type { Theme } from "./preferences";
 export function useTheme(theme: Theme, accent: "green" | "blue" | "rose" = "green") {
@@ -8,7 +8,7 @@ export function useTheme(theme: Theme, accent: "green" | "blue" | "rose" = "gree
       (theme === "system" &&
         window.matchMedia("(prefers-color-scheme: dark)").matches),
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     const query = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
       const resolved =

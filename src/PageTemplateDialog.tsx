@@ -1,7 +1,6 @@
+import {ComboboxField, LabeledButton as Button} from "./GlassControls";
 import {ErrorBanner} from "./ErrorBanner";
 import {useEffect,useRef,useState} from "react";
-import {Selector} from "@astryxdesign/core/Selector";
-import {Button} from "@astryxdesign/core/Button";
 import {HStack} from "@astryxdesign/core/HStack";
 import {AppDialog} from "./AppDialog";
 import {CustomColor,ColorDialog} from "./CustomColor";
@@ -18,8 +17,8 @@ export function PageTemplateDialog({page,number,dark,onChange,onApply,onClose}:P
  const color=pagePaperColor(page,dark),custom=!colors.some(c=>c.value===color);
  return <AppDialog title={`ページ ${number} のテンプレート`} onClose={onClose}>
  <p>変更はこのページに自動保存されます。</p>
- <Selector label="用紙" value={page.paper} options={[{value:"blank",label:"白紙"},{value:"ruled",label:"罫線"},{value:"grid",label:"方眼"}]} onChange={paper=>{if(paper)onChange({paper:paper as Page["paper"]});}}/>
- <Selector label="用紙色" value={custom?"custom":color} options={[...colors,{value:"custom",label:"カスタム"}]} onChange={paperColor=>{if(paperColor==="custom")setColorOpen(true);else if(paperColor)onChange({paperColor});}}/>
+ <ComboboxField label="用紙" value={page.paper} options={[{value:"blank",label:"白紙"},{value:"ruled",label:"罫線"},{value:"grid",label:"方眼"}]} onChange={paper=>{if(paper)onChange({paper:paper as Page["paper"]});}}/>
+ <ComboboxField label="用紙色" value={custom?"custom":color} options={[...colors,{value:"custom",label:"カスタム"}]} onChange={paperColor=>{if(paperColor==="custom")setColorOpen(true);else if(paperColor)onChange({paperColor});}}/>
  {custom&&<CustomColor label="カスタム色を変更" value={color} onChange={paperColor=>onChange({paperColor})}/>}
  {colorOpen&&<ColorDialog value={color} onChange={paperColor=>onChange({paperColor})} onClose={()=>setColorOpen(false)}/>}
  <FilePicker label="背景画像" accept="image/*" disabled={loading} onSelect={file=>{

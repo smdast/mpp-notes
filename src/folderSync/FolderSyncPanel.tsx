@@ -1,3 +1,4 @@
+import {Button} from "../PadUI";
 import {FloatingBanner} from "../FloatingBanner";
 import {FolderOpen, RefreshCw, FolderSync} from "lucide-react";
 import type {useFolderSync} from "./useFolderSync";
@@ -12,8 +13,8 @@ export function FolderSyncPanel({sync}: {sync: ReturnType<typeof useFolderSync>}
     <div className="drive-status" role="status"><b>{sync.status}</b>{sync.folderName && <span>保存先：{sync.folderName === SYNC_DIRECTORY ? sync.folderName : sync.folderName + " / " + SYNC_DIRECTORY}</span>}{sync.conflicts > 0 && <span>解決した競合：{sync.conflicts} 件</span>}</div>
     {sync.message && <FloatingBanner key={sync.message} status="warning" role="alert" title={sync.message}/>}
     <div className="drive-actions">
-      <button className={sync.folderName ? "" : "primary"} disabled={!sync.supported || !sync.initialized || sync.working} onClick={sync.choose}><FolderOpen size={16}/>{sync.folderName ? "保存先を変更" : "保存先フォルダーを選択"}</button>
-      {sync.folderName && <>{sync.permissionNeeded ? <button className="primary" disabled={!sync.supported || sync.working} onClick={sync.resume}>アクセスを許可して再開</button> : <button className="primary" disabled={!sync.supported || sync.working} onClick={sync.sync}><RefreshCw size={16}/>今すぐ同期</button>}<button disabled={sync.working} onClick={() => void sync.disconnect()}>設定を解除</button></>}
+      <Button variant={sync.folderName ? "glass" : "filled"} disabled={!sync.supported || !sync.initialized || sync.working} onClick={sync.choose} icon={<FolderOpen/>}>{sync.folderName ? "保存先を変更" : "保存先フォルダーを選択"}</Button>
+      {sync.folderName && <>{sync.permissionNeeded ? <Button variant="filled" disabled={!sync.supported || sync.working} onClick={sync.resume}>アクセスを許可して再開</Button> : <Button variant="filled" disabled={!sync.supported || sync.working} onClick={sync.sync} icon={<RefreshCw/>}>今すぐ同期</Button>}<Button disabled={sync.working} onClick={() => void sync.disconnect()}>設定を解除</Button></>}
     </div>
     <p className="sync-note">「フォルダー保存済み」はPC内への保存完了です。クラウドへの送受信はPCの同期ソフトが行います。</p>
     <p className="sync-note">保存するデータとアクセス権限については<a href="./privacy.html" target="_blank" rel="noreferrer">プライバシーポリシー</a>をご確認ください。</p>

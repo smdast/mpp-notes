@@ -1,3 +1,4 @@
+import {Glass} from "./PadUI";
 import {observePage} from "./pageVisibility";
 import {VStack} from "@astryxdesign/core/VStack";
 import {HStack} from "@astryxdesign/core/HStack";
@@ -729,12 +730,12 @@ export function ContinuousNotebook(props: Props) {
         </VStack>
       </VStack>
     </VStack>}
-    {(pull>0||addedPage)&&<section className={"pull-indicator "+(horizontal?"pull-horizontal ":"")+(addedPage?"added":pull>=90?"armed":"")} role="status" aria-live="polite">
+    {(pull>0||addedPage)&&<Glass className={"pull-indicator "+(horizontal?"pull-horizontal ":"")+(addedPage?"added":pull>=90?"armed":"")} role="status" aria-live="polite">
       <HStack gap={3} vAlign="center">
           <Text size="sm" weight="semibold">{addedPage?"ページを追加しました":pull>=90?"離して新しいページを追加":`さらに${horizontal?"左":"上"}へスワイプ`}</Text>
         {!addedPage&&(pull>=90?<Check className="pull-ready-icon" size={20}/>:horizontal?<ArrowLeft size={20}/>:<ArrowUp size={20}/>)}
       </HStack>
-    </section>}
+    </Glass>}
     {createPortal(<canvas ref={ghost} className="selection-drag-ghost" aria-hidden="true"/>,window.document.body)}
     </>
   );

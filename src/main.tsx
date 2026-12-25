@@ -1,20 +1,21 @@
+import {GlassScene} from "@moerat/liquid-glass/react";
+import "./pad.css";
+import {TextInput, LabeledButton as Button} from "./GlassControls";
 import {Text} from "@astryxdesign/core/Text";
 import {ToastViewport} from "@astryxdesign/core/Toast";
-import {Toolbar} from "@astryxdesign/core/Toolbar";
+import {GlassThemeSync, Glass, Dialog as GlassDialog, Sidebar, SidebarContent, SidebarHeader, SidebarInset, SidebarProvider, Select, Spinner, Toolbar, ToolbarTitle} from "./PadUI";
 import {ErrorBanner} from "./ErrorBanner";
-import {Selector} from "@astryxdesign/core/Selector";
 import {InternationalizationProvider} from "@astryxdesign/core/i18n";
 import jaJP from "@astryxdesign/core/locales/ja-JP.json";
 import {AppDialog} from "./AppDialog";
 import {FilePickerDialog} from "./FilePicker";
-import {TextInput} from "@astryxdesign/core/TextInput";
 import {VStack} from "@astryxdesign/core/VStack";
 import {HStack} from "@astryxdesign/core/HStack";
 import {ActionButton} from "./ActionButton";
 import {useLibraryDrag} from "./useLibraryDrag";
 import {moveLibraryItem} from "./libraryMove";
 import {defaultFill} from "./fill";
-import {useDismiss} from "./useDismiss";
+import {LibraryNoteMenu} from "./LibraryNoteMenu";
 import { flushSync } from "react-dom";
 import { useDriveSync } from "./drive/useDriveSync";
 import {SyncPanel,type SyncMethod} from "./SyncPanel";
@@ -36,13 +37,11 @@ import {
   Settings,
   CircleAlert,
   Plus,
-  FileUp,
   Download,
   Upload,
   PenLine,
   ChevronDown,
   ChevronLeft,
-  MoreHorizontal,
   Check,
   ShieldCheck,
   ArrowUp,
@@ -82,7 +81,7 @@ import type { Tool } from "./Sheet";
 import { ContinuousNotebook } from "./ContinuousNotebook";
 import { Library } from "./Library";
 import { useTheme } from "./ThemeControl";
-import { Breadcrumb, displayPath } from "./Breadcrumb";
+import { Breadcrumb } from "./Breadcrumb";
 import { pagePaperColor, penColor, isDarkColor, darkPenColors } from "./paper";
 import { normalizeFolders, relocateFolder } from "./folders";
 import {
@@ -98,9 +97,9 @@ import {
   type PenSettings,
 } from "./preferences";
 import {Theme} from "@astryxdesign/core/theme";
-import {Button} from "@astryxdesign/core/Button";
 import {noteThemes} from "./astryxThemes";
 import "./astryx.css";
+import "./liquid.css";
 import { FolderNav } from "./FolderNav";
 import { HelpContent } from "./HelpContent";
 import { SettingsPage } from "./SettingsPage";
@@ -144,16 +143,12 @@ function App() {
     [ready, setReady] = useState(false),
     [blocked, setBlocked] = useState(false);
   const [tool, setTool] = useState<Tool>("pen"),
-    [zoom, setZoom] = useState(0.7),
-    [sidebar, setSidebar] = useState(() => window.innerWidth > 650);
+    [zoom, setZoom] = useState(0.7);
   const [saveStatus, setSaveStatus] = useState("保存済み"),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(""),
     [dialog, setDialog] = useState<Dialog | null>(null),
-    [menu, setMenu] = useState(false),
     [historyRevision, setHistoryRevision] = useState(0);
-  const noteMenu=useRef<HTMLDivElement>(null);
-  useDismiss(menu,[noteMenu],()=>setMenu(false));
   const [folders, setFolders] = useState<string[]>([]),
     [folder, setFolder] = useState("*");
   const eraserMode = preferences.eraserMode;
@@ -452,7 +447,7 @@ function App() {
     const key = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented || e.isComposing || editableTarget(e.target) || view!=="editor" || blocked ||
-        dialog || settingsOpen || document.querySelector("dialog[open],.page-context-menu,.page-template-dialog") ||
+        dialog || settingsOpen || document.querySelector("dialog[open],.notes-dialog,.pad-menu,.page-template-dialog") ||
         busy || writing.current || conflictPendingRef.current
       )
         return;
@@ -474,7 +469,6 @@ function App() {
     goPage(n.pages[0].id);
     setView("editor");
     window.location.hash = "/note/" + n.id;
-    setMenu(false);
   }
   async function run(label: string, action: () => Promise<void>) {
     if (busy) return;
@@ -603,56 +597,38 @@ function App() {
     },
   });
   return (
-    <InternationalizationProvider locale="ja-JP" messages={{"ja-JP":jaJP}}><Theme theme={noteThemes[preferences.accent]} mode={dark?"dark":"light"}><ToastViewport position="bottomEnd" maxVisible={3} inset={{bottom:84}}><div ref={libraryDrag} className={"app view-" + view + (!sidebar ? " collapsed" : "")}>
+    <InternationalizationProvider locale="ja-JP" messages={{"ja-JP":jaJP}}><Theme theme={noteThemes[preferences.accent]} mode={dark?"dark":"light"}><GlassScene backdrop={dark?"#1c1c1e":"#f2f2f7"} adaptive={false} className="pad-scene" appearance={dark?"dark":"light"} material="regular"><GlassThemeSync dark={dark} accent={preferences.accent}/><ToastViewport position="bottomEnd" maxVisible={3} inset={{bottom:84}}><SidebarProvider ref={libraryDrag} className={"app liquid-notes view-" + view} shortcut={false} breakpoint={651}>
       {view === "library" && !settingsOpen && (
-        <aside className="sidebar">
-          <a className="brand" href="./">
-            <img src="./icon.svg" width="36" height="36" alt=""/>
-            <span>MPP <strong>Notes</strong></span>
-          </a>
-          <ActionButton
-            className="new-note"
-            disabled={!ready}
-            onClick={() => setDialog({ kind: "new", value: "" })}
-          >
-            <Plus size={18} />
-            新しいノート
-          </ActionButton>
-          <div className="section-heading">
-            ライブラリ <span>{notes.length}</span>
-          </div>
-          <FolderNav
-            folders={folders}
-            notes={notes}
-            selected={folder}
-            onSelect={setFolder}
-            onCreate={(name) => {
-              storeFolders([...folders, name]);
-              setFolder(name);
-            }}
-            onRename={(from, to) => changeFolder(from, to)}
-            onDelete={(name) => changeFolder(name)}
-          />
-          <ActionButton
-            className="import-button"
-            disabled={!ready}
-            onClick={() => setImportKind("pdf")}
-          >
-            <FileUp size={17} />
-            PDFを取り込む
-          </ActionButton>
-          <Button label="設定" icon={<Settings size={16}/>} variant="ghost" onClick={openSettings}/>
-        </aside>
+        <Sidebar className="library-sidebar" aria-label="ライブラリのフォルダー">
+          <SidebarHeader>
+            <a className="brand" href="./">
+              <img src="./icon.svg" width="36" height="36" alt=""/>
+              <span>MPP <strong>Notes</strong></span>
+            </a>
+          </SidebarHeader>
+          <SidebarContent>
+            <FolderNav
+              folders={folders}
+              notes={notes}
+              selected={folder}
+              onSelect={setFolder}
+              onCreate={(name) => {
+                storeFolders([...folders, name]);
+                setFolder(name);
+              }}
+              onRename={(from, to) => changeFolder(from, to)}
+              onDelete={(name) => changeFolder(name)}
+            />
+          </SidebarContent>
+        </Sidebar>
       )}
-      <main hidden={settingsOpen}>
+      <SidebarInset hidden={settingsOpen}>
         {view === "library" ? (
           <Library
-            driveControl={<Button label="設定" icon={<Settings size={16}/>} variant="ghost" onClick={openSettings}/>}
-            themeControl={null}
+            onSettings={openSettings}
             dark={dark}
             onRenameFolder={(from,to)=>changeFolder(from,to)} onDeleteFolder={from=>changeFolder(from)}
             onCover={(n,file)=>{if(!file){updateNote({...n,coverImage:undefined});return;}void run("表紙画像を読み込み中",async()=>{const image=await imageStroke(file,{width:794,height:1123});const current=notesRef.current.find(x=>x.id===n.id);if(current)updateNote({...current,coverImage:image.image});});}}
-            onToggleSidebar={() => setSidebar(!sidebar)}
             notes={notes}
             folders={folders}
             folder={folder}
@@ -677,8 +653,8 @@ function App() {
           />
         ) : (
           <>
-            <Toolbar className="topbar note-header-toolbar" label="ノートの操作バー" size="md" gap={3} dividers={["bottom"]} startContent={
-              <HStack className="note-heading-actions" vAlign="center" gap={2}>
+            <Toolbar className="topbar note-header-toolbar" aria-label="ノートの操作バー" items={[
+              <HStack key="heading" className="note-heading-actions" vAlign="center" gap={2}>
                 <ActionButton
                   className="library-back"
                   aria-label="ライブラリへ戻る"
@@ -690,53 +666,23 @@ function App() {
                 <ActionButton className="icon-button note-sidebar-toggle" aria-label={preferences.pagesCollapsed?"ページ一覧を開く":"ページ一覧をたたむ"} title={preferences.pagesCollapsed?"ページ一覧を開く":"ページ一覧をたたむ"} aria-expanded={!preferences.pagesCollapsed} aria-controls="page-preview-list" disabled={!note} onClick={()=>storePreferences({...preferencesRef.current,pagesCollapsed:!preferencesRef.current.pagesCollapsed})}>
                   {preferences.pagesCollapsed?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}
                 </ActionButton>
-                <VStack className="note-heading" gap={0.5}>
-                  <Breadcrumb folder={note?.folder}/>
-                  <Text as="h1" size="lg" weight="semibold" maxLines={1}>{note?.title||"ノートをはじめよう"}</Text>
-                </VStack>
-                {note && (
-                  <div className="menu-wrap" ref={noteMenu}>
-                    <ActionButton
-                      className="icon-button"
-                      title="ノートの操作"
-                      onClick={() => setMenu(!menu)}
-                    >
-                      <MoreHorizontal size={18} />
-                    </ActionButton>
-                    {menu && (
-                      <div className="dropdown">
-                        <Selector label="フォルダーへ移動" value={note.folder||""} options={[{value:"",label:"未分類"},...folders.map(f=>({value:f,label:displayPath(f)}))]} onChange={folder=>{if(folder===null)return;updateNote({...note,folder:folder||undefined});setFolder(folder);setMenu(false);}}/>
-                        <ActionButton
-                          onClick={() => {
-                            setDialog({ kind: "rename", value: note.title });
-                            setMenu(false);
-                          }}
-                        >
-                          名前を変更
-                        </ActionButton>
-                        <ActionButton
-                          className="danger"
-                          onClick={() => {
-                            setDialog({ kind: "deleteNote" });
-                            setMenu(false);
-                          }}
-                        >
-                          ノートを削除
-                        </ActionButton>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </HStack>} endContent={
-              <HStack className="top-actions" vAlign="center" gap={2}>
+                <ToolbarTitle className="note-heading"
+                  title={<Text as="h1" size="lg" weight="semibold" maxLines={1}>{note?.title||"ノートをはじめよう"}</Text>}
+                  subtitle={note?.folder ? <Breadcrumb folder={note.folder}/> : undefined}/>
+                {note && <LibraryNoteMenu key={note.id} note={note} folders={folders}
+                  onRename={()=>setDialog({kind:"rename", value:note.title})}
+                  onDelete={()=>setDialog({kind:"deleteNote"})}
+                  onMove={folder=>{updateNote({...note,folder:folder||undefined});setFolder(folder);}}/>}
+              </HStack>,
+              <HStack key="actions" className="top-actions" vAlign="center" gap={2}>
                 <span className={`save-status${displaySync?" sync-status":""}${saveStatus==="保存失敗"?" failed":""}`}
-                  role="status" title={editorStatus}>
+                  role="status" aria-label={editorStatus} title={editorStatus}>
                   <StatusIcon size={14} className={StatusIcon===LoaderCircle?"spin":undefined} aria-hidden="true"/>
                   <span>{editorStatus}</span>
                 </span>
                 <ShareMenu disabled={!note||!!busy} onPdf={exportPdfNote} onExport={exportNotebook}/>
                 <ActionButton className="icon-button" title="設定" aria-label="設定" onClick={openSettings}><Settings size={17}/></ActionButton>
-              </HStack>}/>
+              </HStack>]}/>
             <EditorToolbar suspended={settingsOpen||!!busy} onPlacement={toolbarPlacement=>storePreferences({...preferencesRef.current,toolbarPlacement})} tool={tool} preferences={preferences} dark={dark} color={color}
               fill={preferences.fill??defaultFill} onFill={fill=>storePreferences({...preferencesRef.current,fill})}
               eraserMode={eraserMode} eraserSize={eraserSize}
@@ -746,7 +692,7 @@ function App() {
               onScratchErase={scratchErase=>storePreferences({...preferencesRef.current,scratchErase})}/>
             {error&&<ErrorBanner message={error} onDismiss={()=>setError("")} onRetry={failed.current?retrySave:undefined}/>}
             {ready && page && note ? (
-              <div className="workspace">
+              <SidebarProvider className="workspace page-sidebar-layout" shortcut={false} breakpoint={0} open={!preferences.pagesCollapsed} onOpenChange={open=>storePreferences({...preferencesRef.current,pagesCollapsed:!open})}>
                 <PageSidebar shortcuts={preferences.shortcuts} key={note.id} pdf={note.pdf} collapsed={preferences.pagesCollapsed} pages={note.pages} active={page.id} dark={dark} onSelect={goPage} onAdd={addPage}
                   onInsert={(id,after)=>{const result=insertedPage(note.pages,id,after,dark);if(result){updateNote({...note,pages:result.pages});goPage(result.page.id);}}}
                   onDuplicate={(id)=>{const source=note.pages.find(p=>p.id===id);if(!source)return;const copy=duplicatePage(source),index=note.pages.indexOf(source)+1;updateNote({...note,pages:[...note.pages.slice(0,index),copy,...note.pages.slice(index)]});goPage(copy.id);}}
@@ -755,7 +701,7 @@ function App() {
                   onTemplate={(id,patch)=>{const current=notesRef.current.find(n=>n.id===note.id);if(!current)return;updateNote({...current,pages:current.pages.map(p=>p.id===id&&p.pdfIndex===undefined?{...p,...patch}:p)});}}
                   onApply={(id)=>{const source=note.pages.find(p=>p.id===id);if(source)updateNote({...note,pages:applyPaperTemplate(note.pages,source,dark)});}}
                   onError={setError}/>
-                <section className="desk">
+                <section className="desk lg-sidebar-inset" aria-label="ノート用紙">
                   <ContinuousNotebook
                     direction={preferences.scrollDirection}
                     settingsOpen={settingsOpen}
@@ -794,42 +740,23 @@ function App() {
                       writing.current = b;
                     }}
                   />
-                  <div className="floating-zoom">
-                    <ActionButton
-                      title="縮小"
-                      onClick={() => setZoom(clampZoom(zoom - 0.1))}
-                    >
-                      <Minus size={15} />
-                    </ActionButton>
-                    <select aria-label="表示倍率" value={Math.round(zoom * 100)} onChange={(e) => setZoom(clampZoom(Number(e.target.value) / 100))}>
-                      {[...new Set([25,50,70,100,150,200,300,400,600,800,Math.round(zoom*100)])].sort((a,b) => a-b).map((value) => <option key={value} value={value}>{value}%</option>)}
-                    </select>
-                    <ActionButton
-                      title="拡大"
-                      onClick={() => setZoom(clampZoom(zoom + 0.1))}
-                    >
-                      <Plus size={15} />
-                    </ActionButton>
-                    <i />
-                    <ActionButton
-                      title="幅に合わせる"
-                      onClick={() => {
-                        const el = document.querySelector(".viewport");
-                        if (el)
-                          setZoom(
-                            Math.max(
-                              0.25,
-                              clampZoom((el.clientWidth - 96) / page.width),
-                            ),
-                          );
-                      }}
-                    >
-                      <Maximize2 size={15} />
-                    </ActionButton>
-                  </div>
+                  <Toolbar className="floating-zoom" aria-label="ズーム操作" items={[
+                    [{label:"縮小", icon:<Minus/>, onSelect:()=>setZoom(clampZoom(zoom - .1))}],
+                    <Select key="scale" aria-label="表示倍率" size="md" className="zoom-scale" value={String(Math.round(zoom * 100))}
+                      onValueChange={value=>setZoom(clampZoom(Number(value) / 100))}
+                      items={[...new Set([25,50,70,100,150,200,300,400,600,800,Math.round(zoom*100)])]
+                        .sort((a,b)=>a-b).map(value=>({value:String(value),label:`${value}%`}))}/>,
+                    [
+                      {label:"拡大", icon:<Plus/>, onSelect:()=>setZoom(clampZoom(zoom + .1))},
+                      {label:"幅に合わせる", icon:<Maximize2/>, onSelect:()=>{
+                        const viewport = document.querySelector(".viewport");
+                        if (viewport) setZoom(clampZoom((viewport.clientWidth - 96) / page.width));
+                      }},
+                    ],
+                  ]}/>
 
                 </section>
-              </div>
+              </SidebarProvider>
             ) : (
               <div className="empty">
                 <BookOpen size={48} />
@@ -851,7 +778,7 @@ function App() {
             )}
           </>
         )}
-      </main>
+      </SidebarInset>
       {importKind&&<FilePickerDialog label={importKind==="pdf"?"PDFを取り込む":importKind==="backup"?"バックアップを復元":"ノートを取り込む"} accept={importKind==="pdf"?"application/pdf,.pdf":importKind==="backup"?"application/zip,.zip":`${NOTE_EXTENSION},${NOTE_MIME}`} onClose={()=>setImportKind(null)} onSelect={file=>{if(importKind==="pdf")void pdfFile(file);else if(importKind==="backup")void restore(file);else void importNotebook(file);}}/>}
       {settingsOpen && <SettingsPage ready={ready} onApply={view==="editor"&&note?.pages.some(p=>p.pdfIndex===undefined)?()=>{if(!note||!page)return;const p=preferencesRef.current;updateNote({...note,pages:applyPaperTemplate(note.pages,{...page,pdfIndex:undefined,paper:p.paperPattern,paperColor:p.paperColor==="auto"?(dark?"#1e2822":"#fffefa"):p.paperColor,backgroundImage:p.paperImage},dark)});}:undefined} value={preferences} onChange={storePreferences} onClose={closeSettings}
         sync={<SyncPanel method={syncMethod} onChange={changeSyncMethod} drive={drive} folder={folderSync} ready={ready}/>}
@@ -859,19 +786,28 @@ function App() {
         pwa={<PWAControls canReload={()=>pending.current===0&&!failed.current&&!writing.current&&!syncSaving.current}/>} onError={setError} error={error}/>}
       {busy && (
         <div className="busy-overlay" role="status">
-          <LoaderCircle className="spin" size={25} />
-          {busy}…
+          <Glass className="busy-message"><Spinner aria-hidden="true" />{busy}…</Glass>
         </div>
       )}
       {conflictPending&&!busy&&<ConflictDialog key={conflictPending.conflict.key} conflict={conflictPending.conflict} dark={dark} onChoose={chooseConflict} onDefer={deferConflict}/>}
       {blocked&&<AppDialog title="別のタブで開いています" onClose={()=>{}} required><p>ノートを安全に保存するため、編集は1つのタブで行ってください。ほかのタブを閉じて再読み込みしてください。</p><Button label="再読み込み" variant="primary" onClick={()=>location.reload()}/></AppDialog>}
-      {dialog&&<AppDialog title={ {new:"新しいノート",rename:"ノートの名前を変更",deleteNote:"ノートを削除しますか？",deletePage:"ページを削除しますか？",help:"MPP Notesの使い方"}[dialog.kind]} onClose={()=>setDialog(null)} width={dialog.kind==="help"?620:440}>
-        <VStack as="form" gap={5} onSubmit={e=>{e.preventDefault();submitDialog();}}>
-        {["new","rename"].includes(dialog.kind)?<TextInput label="ノート名" hasAutoFocus isRequired placeholder="例：アイデアのスケッチ" value={dialog.value||""} onChange={value=>setDialog({...dialog,value:value.slice(0,300)})}/>:dialog.kind==="help"?<HelpContent/>:<p>この操作は取り消せません。必要な内容は先にバックアップしてください。</p>}
-        <HStack gap={2} hAlign="end">{dialog.kind==="help"?<Button label="閉じる" onClick={()=>setDialog(null)}/>:<><Button label="キャンセル" onClick={()=>setDialog(null)}/><Button type="submit" label={dialog.kind.startsWith("delete")?"削除する":dialog.kind==="new"?"ノートを作成":"変更する"} variant={dialog.kind.startsWith("delete")?"destructive":"primary"} isDisabled={["new","rename"].includes(dialog.kind)&&!dialog.value?.trim()}/></>}</HStack>
-        </VStack>
-      </AppDialog>}
-    </div></ToastViewport></Theme></InternationalizationProvider>
+      {dialog && (dialog.kind==="deleteNote" || dialog.kind==="deletePage" ?
+        <GlassDialog open className="notes-dialog" onOpenChange={open=>{if(!open)setDialog(null);}}
+          title={dialog.kind==="deleteNote"?"ノートを削除しますか？":"ページを削除しますか？"}
+          description="この操作は取り消せません。必要な内容は先にバックアップしてください。"
+          actions={<><Button label="キャンセル" onClick={()=>setDialog(null)}/><Button label="削除する" variant="destructive" onClick={submitDialog}/></>}/>
+        : dialog.kind==="help" ?
+          <AppDialog title="MPP Notesの使い方" width={620} onClose={()=>setDialog(null)}><HelpContent/></AppDialog>
+        : <AppDialog title={dialog.kind==="new"?"新しいノート":"ノートの名前を変更"} onClose={()=>setDialog(null)}>
+          <VStack as="form" gap={5} onSubmit={e=>{e.preventDefault();submitDialog();}}>
+            <TextInput label="ノート名" hasAutoFocus isRequired placeholder="例：アイデアのスケッチ" value={dialog.value||""} onChange={value=>setDialog({...dialog,value:value.slice(0,300)})}/>
+            <HStack gap={2} hAlign="end">
+              <Button label="キャンセル" onClick={()=>setDialog(null)}/>
+              <Button type="submit" label={dialog.kind==="new"?"ノートを作成":"変更する"} variant="primary" isDisabled={!dialog.value?.trim()}/>
+            </HStack>
+          </VStack>
+        </AppDialog>)}
+    </SidebarProvider></ToastViewport></GlassScene></Theme></InternationalizationProvider>
   );
 }
 document.addEventListener("contextmenu",event=>event.preventDefault());

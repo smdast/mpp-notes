@@ -1,3 +1,4 @@
+import {Slider} from "./GlassControls";
 import {useToolbarPlacement} from "./useToolbarPlacement";
 import type {ToolbarPlacement} from "./toolbarPlacement";
 import {PenPresetIcon} from "./PenPresetIcon";
@@ -6,10 +7,8 @@ import {HStack} from "@astryxdesign/core/HStack";
 import {Text} from "@astryxdesign/core/Text";
 import {Popover} from "@astryxdesign/core/Popover";
 import {CustomColor} from "./CustomColor";
-import {SegmentedControl,SegmentedControlItem} from "@astryxdesign/core/SegmentedControl";
-import {Slider} from "@astryxdesign/core/Slider";
+import {Glass, SegmentedControl, Switch, Toolbar} from "./PadUI";
 import {ActionButton} from "./ActionButton";
-import {Switch} from "@astryxdesign/core/Switch";
 import {useState,useRef,useEffect} from "react";
 import {LineStylePicker} from "./LineStylePicker";
 import {lineFlags,lineStyle} from "./strokeStyle";
@@ -55,34 +54,34 @@ export function EditorToolbar(props: Props) {
   },[tool,preferences.activePen]);
   useEffect(()=>{if(props.suspended)setOpen(false);},[props.suspended]);
   const settingsLabel=tool==="fill"?"塗りつぶしの設定":tool==="marker"?"蛍光ペンの設定":tool==="pen"?"ペンの設定":"消しゴムの設定";
-  return <div ref={root} className={"toolbar editor-toolbar"+(floating?" is-floating":"")} data-toolbar-mode={floating?"floating":"docked"} data-suspended={props.suspended||undefined}>
-    <div className="history-tools" role="group" aria-label="編集操作">
-      <ActionButton className="tool" title={shortcutTitle("元に戻す",preferences.shortcuts,"undo")} aria-label={shortcutTitle("元に戻す",preferences.shortcuts,"undo")} disabled={!props.canUndo} onClick={() => props.onUndo()}><Undo2 size={18}/></ActionButton>
-      <ActionButton className="tool" title={shortcutTitle("やり直し",preferences.shortcuts,"redo")} aria-label={shortcutTitle("やり直し",preferences.shortcuts,"redo")} disabled={!props.canRedo} onClick={() => props.onUndo(true)}><Redo2 size={18}/></ActionButton>
-      <ActionButton className="tool" title={shortcutTitle("貼り付け",preferences.shortcuts,"paste")} aria-label="貼り付け" onClick={() => window.dispatchEvent(new Event("mpp-paste"))}><ClipboardPaste size={18}/></ActionButton>
-    </div>
-    <div className="toolbar-content">
-      <div className="tool-picker">
+  return <Toolbar ref={root} className={"toolbar editor-toolbar"+(floating?" is-floating":"")} aria-label="描画ツールバー" data-toolbar-mode={floating?"floating":"docked"} data-suspended={props.suspended||undefined} items={[
+    [
+      {label:shortcutTitle("元に戻す",preferences.shortcuts,"undo"), icon:<Undo2/>, disabled:!props.canUndo, onSelect:()=>props.onUndo()},
+      {label:shortcutTitle("やり直し",preferences.shortcuts,"redo"), icon:<Redo2/>, disabled:!props.canRedo, onSelect:()=>props.onUndo(true)},
+      {label:"貼り付け", icon:<ClipboardPaste/>, onSelect:()=>window.dispatchEvent(new Event("mpp-paste"))},
+    ],
+    <div className="toolbar-content" key="drawing-tools">
+      <Glass className="tool-picker">
         {(["pen","marker"] as PenKind[]).map(kind=><div className="tool-group pen-presets pen-family" role="group" aria-label={kind==="pen"?"ペン":"蛍光ペン"} key={kind}>
           {penIds(preferences,kind).map((id,i)=>{
             const label=`${kind==="marker"?"蛍光ペン":"ペン"}${i+1}`;
-            return <ActionButton key={id} data-pen-id={id} className={"tool pen-preset "+(drawing&&preferences.activePen===id?"active":"")}
+            return <button key={id} data-pen-id={id} className={"tool pen-preset "+(drawing&&preferences.activePen===id?"active":"")}
               aria-label={label} aria-pressed={drawing&&preferences.activePen===id} title={`${label}（自動切り替え：${preferences.pens[id].autoColor?.enabled?"オン":"オフ"}）`}
               aria-description={`自動切り替え：${preferences.pens[id].autoColor?.enabled?"オン":"オフ"}`} data-auto-color={!!preferences.pens[id].autoColor?.enabled}
               aria-expanded={drawing&&preferences.activePen===id&&open} aria-controls="tool-settings"
               onClick={e=>{anchor.current=e.currentTarget;if(drawing&&preferences.activePen===id)setOpen(v=>!v);else{setOpen(false);props.onPen(id);}}}
               >
-              <PenPresetIcon kind={kind} color={penColor(preferences.pens[id],id,dark)} autoColor={preferences.pens[id].autoColor}/><small>{i+1}</small>
-            </ActionButton>;
+              <PenPresetIcon kind={kind} color={penColor(preferences.pens[id],id,dark)} autoColor={preferences.pens[id].autoColor}/>
+            </button>;
           })}
-          <ActionButton className="tool add-pen" aria-label={kind==="pen"?"ペンを追加":"蛍光ペンを追加"} title={kind==="pen"?"ペンを追加":"蛍光ペンを追加"} onClick={()=>{pendingNew.current=props.onAddPen(kind);setOpen(false);}}><Plus size={17}/></ActionButton>
+          <button className="tool add-pen" aria-label={kind==="pen"?"ペンを追加":"蛍光ペンを追加"} title={kind==="pen"?"ペンを追加":"蛍光ペンを追加"} onClick={()=>{pendingNew.current=props.onAddPen(kind);setOpen(false);}}><Plus size={17}/></button>
         </div>)}
         <div className="tool-group">
           {([{id:"eraser",label:shortcutTitle("消しゴム",preferences.shortcuts,"eraser"),Icon:Eraser},{id:"fill",label:"塗りつぶし",Icon:PaintBucket},{id:"lasso",label:shortcutTitle("なげなわ選択",preferences.shortcuts,"lasso"),Icon:Lasso},{id:"hand",label:shortcutTitle("移動",preferences.shortcuts,"hand"),Icon:Hand}] as const).map(({id,label,Icon}) =>
-            <ActionButton key={id} className={"tool " + (tool === id ? "active" : "")} aria-label={label} aria-pressed={tool === id} title={label} aria-expanded={(id === "eraser" || id === "fill") ? tool === id && open : undefined} aria-controls={(id === "eraser" || id === "fill") ? "tool-settings" : undefined} onClick={e => {anchor.current=e.currentTarget;if((id === "eraser" || id === "fill") && tool === id)setOpen(v=>!v);else{setOpen(false);props.onTool(id);}}}><Icon size={19}/></ActionButton>)}
+            <button key={id} className={"tool " + (tool === id ? "active" : "")} aria-label={label} aria-pressed={tool === id} title={label} aria-expanded={(id === "eraser" || id === "fill") ? tool === id && open : undefined} aria-controls={(id === "eraser" || id === "fill") ? "tool-settings" : undefined} onClick={e => {anchor.current=e.currentTarget;if((id === "eraser" || id === "fill") && tool === id)setOpen(v=>!v);else{setOpen(false);props.onTool(id);}}}><Icon size={19}/></button>)}
         </div>
-      </div>
-      {open && (drawing || tool === "eraser" || tool === "fill") && <Popover anchorRef={anchor as React.RefObject<HTMLElement>} isEnabled={false} isOpen={open} onOpenChange={setOpen} label={settingsLabel} width={304} padding={5} hasLightDismiss={false} hasEscapeDismiss={false} content={<div ref={panel} id="tool-settings" className="tool-settings-popover">
+      </Glass>
+      {open && (drawing || tool === "eraser" || tool === "fill") && <Popover className="glass-positioner" anchorRef={anchor as React.RefObject<HTMLElement>} isEnabled={false} isOpen={open} onOpenChange={setOpen} label={settingsLabel} width={320} padding={0} hasLightDismiss={false} hasEscapeDismiss={false} content={<Glass variant="regular" ref={panel} id="tool-settings" className="tool-settings-popover glass-popover">
         <header><strong>{settingsLabel}</strong><ActionButton aria-label="ツール設定を閉じる" onClick={()=>{setOpen(false);anchor.current?.focus();}}><X size={18}/></ActionButton></header>
       {drawing && <div className="context-controls" aria-label="ペンの設定">
         <SettingSwitch label="自動切り替え" Icon={Contrast} checked={autoColor.enabled} onChange={enabled=>props.onSettings({autoColor:{...autoColor,enabled}})}/>
@@ -90,7 +89,7 @@ export function EditorToolbar(props: Props) {
           {(["onLight","onDark"] as const).map(key=><HStack key={key} role="group" aria-label={key==="onLight"?"明るい背景のペン色":"暗い背景のペン色"} hAlign="between" vAlign="center" gap={3}><Text size="sm" textWrap="nowrap">{key==="onLight"?"明るい背景":"暗い背景"}</Text><CustomColor value={autoColor[key]} onChange={color=>props.onSettings({autoColor:{...autoColor,[key]:color}})}/></HStack>)}
         </VStack>:<NamedPalette dark={dark} color={color} onColor={props.onColor}/>}
         {tool==="marker"&&<Transparency opacity={settings.opacity??.27} onOpacity={opacity=>props.onSettings({opacity})}/>}
-        <Slider containerClassName="notes-slider" label="太さ" aria-label="線の太さ" min={1} max={100} step={1} value={Math.round(settings.width * 5)} onChange={(width:number)=>props.onSettings({width:width/5})} valueDisplay="text" width="100%"/>
+        <Slider label="太さ" aria-label="線の太さ" min={1} max={100} step={1} value={Math.round(settings.width * 5)} onChange={(width:number)=>props.onSettings({width:width/5})}/>
         <LineStylePicker value={lineStyle(settings)} onChange={line=>props.onSettings(lineFlags(line))}/>
         <SettingSwitch label="筆圧検知" text="筆圧" Icon={Gauge} checked={settings.pressure} onChange={pressure=>props.onSettings({pressure})}/>
         <SettingSwitch label="図形補正" hint="補正までの時間は操作設定で変更できます" Icon={Shapes} checked={settings.shapeCorrection!==false} onChange={shapeCorrection=>props.onSettings({shapeCorrection})}/>
@@ -103,21 +102,21 @@ export function EditorToolbar(props: Props) {
         <p className="fill-hint">線で囲まれた領域の内側をタップします。</p>
       </div>}
       {tool === "eraser" && <div className="context-controls eraser-options" aria-label="消しゴムの設定">
-        <SegmentedControl label="消しゴムの種類" value={props.eraserMode} onChange={v=>props.onEraserMode(v as EraserMode)} layout="fill"><SegmentedControlItem value="stroke" label="ストローク"/><SegmentedControlItem value="area" label="エリア"/></SegmentedControl>
+        <SegmentedControl aria-label="消しゴムの種類" value={props.eraserMode} onValueChange={v=>props.onEraserMode(v as EraserMode)} items={[{value:"stroke",label:"ストローク"},{value:"area",label:"エリア"}]}/>
 
-        <Slider containerClassName="notes-slider" label="大きさ" aria-label="消しゴムのサイズ" min={1} max={120} step={1} value={props.eraserSize} onChange={props.onEraserSize} formatValue={n=>`${n} px`} valueDisplay="text" width="100%"/>
+        <Slider label="大きさ" aria-label="消しゴムのサイズ" min={1} max={120} step={1} value={props.eraserSize} onChange={props.onEraserSize} formatValue={n=>`${n} px`}/>
       </div>}
-      </div>}/>}
-    </div>
-    <HStack className="toolbar-placement" gap={0} vAlign="center">
+      </Glass>}/>}
+    </div>,
+    <HStack className="toolbar-placement" key="placement" gap={0} vAlign="center">
       {floating&&<ActionButton className="tool toolbar-drag-handle" aria-label="ツールバーを移動" title="ドラッグで移動・矢印キーで調整" aria-description="矢印キーで移動、Shiftと矢印キーで大きく移動。ドラッグ中はEscapeで取り消します。" {...placement.handle}><GripVertical size={18}/></ActionButton>}
       <ActionButton className="tool toolbar-layout-toggle" aria-label={floating?"ツールバーを上部に固定":"ツールバーをフローティングにする"} title={floating?"上部に固定":"フローティングにする"} onClick={placement.toggle}>{floating?<PanelTopClose size={18}/>:<PanelTopOpen size={18}/>}</ActionButton>
-    </HStack>
-  </div>;
+    </HStack>,
+  ]}/>;
 }
 
 function SettingSwitch({label,text=label,hint,Icon,checked,onChange}:{label:string;text?:string;hint?:string;Icon:LucideIcon;checked:boolean;onChange:(value:boolean)=>void}){
- return <Switch label={text} aria-label={label} labelIcon={<Icon size={17}/>} labelTooltip={hint} value={checked} onChange={onChange} labelPosition="start" labelSpacing="spread" width="100%"/>;
+ return <label className="glass-toggle-row" title={hint}><span><Icon size={17} aria-hidden="true"/>{text}</span><Switch aria-label={label} checked={checked} onCheckedChange={onChange}/></label>;
 }
 
 const palette = [
@@ -134,7 +133,7 @@ function NamedPalette({dark,color,onColor}:{dark:boolean;color:string;onColor:(c
     <output className="palette-current" aria-label="選択中の色">{palette.find(([,light,night])=>color===(dark?night:light))?.[0]??"カスタム色"}</output>
     {palette.map(([name,light,night])=>{
       const swatch=dark?night:light;
-      return <button key={name} type="button" title={name} aria-pressed={color===swatch} onClick={()=>onColor(swatch)}>
+      return <button key={name} type="button" title={name} aria-label={name} aria-pressed={color===swatch} onClick={()=>onColor(swatch)}>
         <span className={"swatch "+(color===swatch?"chosen":"")} style={{"--swatch":swatch} as React.CSSProperties}/>
 
       </button>;
@@ -145,5 +144,5 @@ function NamedPalette({dark,color,onColor}:{dark:boolean;color:string;onColor:(c
 
 function Transparency({opacity,onOpacity}:{opacity:number;onOpacity:(value:number)=>void}){
   const value=Math.round((1-opacity)*100);
-  return <Slider containerClassName="notes-slider" label="透明度" min={0} max={100} step={1} value={value} formatValue={n=>`${n}%`} valueDisplay="text" onChange={(n:number)=>onOpacity((100-n)/100)} width="100%"/>;
+  return <Slider label="透明度" min={0} max={100} step={1} value={value} formatValue={n=>`${n}%`} onChange={(n:number)=>onOpacity((100-n)/100)}/>;
 }
